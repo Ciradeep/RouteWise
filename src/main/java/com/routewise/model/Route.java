@@ -11,7 +11,8 @@ public record Route(
         String name,
         String mode,
         List<String> stopIds,
-        int frequencyMinutes
+        int frequencyMinutes,
+        int minutesPerStop
 ) {
     public Route {
         stopIds = List.copyOf(stopIds);

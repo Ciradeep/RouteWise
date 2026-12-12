@@ -14,6 +14,8 @@ public record TripLeg(
         String fromStopName,
         String toStopId,
         String toStopName,
+        int estimatedMinutes,
+        int delayMinutes,
         List<String> stopIds
 ) {
     public TripLeg {

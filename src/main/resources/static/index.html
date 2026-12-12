@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RouteWise — Public Transport Intelligence</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<header class="topbar">
+    <div class="container topbar-inner">
+        <div>
+            <h1>RouteWise</h1>
+            <p class="subtitle">Public Transport Intelligence System</p>
+        </div>
+        <div class="topbar-actions">
+            <span id="status-badge" class="badge badge-muted">Checking status...</span>
+            <a class="link-pill" href="/h2-console" target="_blank" rel="noopener">H2 Console</a>
+        </div>
+    </div>
+</header>
+
+<main class="container grid">
+    <!-- Trip Planner -->
+    <section class="card card-wide">
+        <div class="card-header">
+            <h2>Smart Trip Planner</h2>
+            <span class="hint">Fastest route using Dijkstra + live delays</span>
+        </div>
+
+        <form id="plan-form" class="plan-controls">
+            <label>
+                From Stop
+                <select id="from-stop" required></select>
+            </label>
+            <button type="button" id="swap-stops" class="btn btn-secondary" title="Swap stops">⇄</button>
+            <label>
+                To Stop
+                <select id="to-stop" required></select>
+            </label>
+            <button type="submit" class="btn btn-primary">Find Fastest Route</button>
+        </form>
+
+        <div id="plan-result" class="result-box">
+            <p class="muted">Select an origin and destination to plan your trip.</p>
+        </div>
+    </section>
+
+    <!-- Live Service Alerts -->
+    <section class="card">
+        <div class="card-header">
+            <h2>Live Service Alerts</h2>
+            <span class="hint">Simulate delays or closures</span>
+        </div>
+
+        <form id="alert-form" class="stack-form">
+            <div class="form-row">
+                <label>
+                    Route
+                    <select id="alert-route" required></select>
+                </label>
+                <label>
+                    Status
+                    <select id="alert-status" required>
+                        <option value="DELAYED">DELAYED</option>
+                        <option value="SUSPENDED">SUSPENDED</option>
+                    </select>
+                </label>
+                <label id="delay-field">
+                    Delay (min)
+                    <input id="alert-delay" type="number" min="1" value="10" required>
+                </label>
+            </div>
+            <label>
+                Reason
+                <input id="alert-reason" type="text" placeholder="e.g. Signal check near Central" value="Signal check">
+            </label>
+            <button type="submit" class="btn btn-warning">Report Alert</button>
+        </form>
+
+        <div id="alerts-feedback" class="feedback" hidden></div>
+        <ul id="alerts-list" class="list"></ul>
+    </section>
+
+    <!-- Network Explorer -->
+    <section class="card">
+        <div class="card-header">
+            <h2>Transit Network</h2>
+            <span id="network-counts" class="hint">Loading...</span>
+        </div>
+
+        <h3>Routes</h3>
+        <ul id="routes-list" class="list"></ul>
+
+        <h3>Add New Stop</h3>
+        <form id="stop-form" class="stack-form">
+            <div class="form-row">
+                <label>
+                    ID
+                    <input id="stop-id" type="text" placeholder="S7" required>
+                </label>
+                <label>
+                    Name
+                    <input id="stop-name" type="text" placeholder="Science Museum" required>
+                </label>
+            </div>
+            <div class="form-row">
+                <label>
+                    Zone
+                    <input id="stop-zone" type="text" placeholder="Zone 2" required>
+                </label>
+                <label>
+                    Type
+                    <select id="stop-type">
+                        <option value="BUS">BUS</option>
+                        <option value="METRO">METRO</option>
+                    </select>
+                </label>
+            </div>
+            <button type="submit" class="btn btn-secondary">Add Stop</button>
+        </form>
+        <div id="stop-feedback" class="feedback" hidden></div>
+    </section>
+</main>
+
+<script src="/app.js"></script>
+</body>
+</html>

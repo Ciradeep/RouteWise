@@ -3,16 +3,23 @@ package com.routewise.controller;
 import com.routewise.model.Route;
 import com.routewise.model.Stop;
 import com.routewise.service.TransitService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Positive;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
 /**
- * Exposes REST endpoints for querying public transport stops and routes.
+ * Exposes REST endpoints for querying and creating public transport stops and routes.
  */
 @RestController
 @RequestMapping("/api")
@@ -25,11 +32,50 @@ public class TransitController {
     }
 
     /**
+     * Request payload for creating a new stop.
+     */
+    public record CreateStopRequest(
+            @NotBlank String id,
+            @NotBlank String name,
+            @NotBlank String zone,
+            @NotBlank String type
+    ) {
+    }
+
+    /**
+     * Request payload for creating a new route.
+     */
+    public record CreateRouteRequest(
+            @NotBlank String id,
+            @NotBlank String code,
+            @NotBlank String name,
+            @NotBlank String mode,
+            @NotEmpty List<@NotBlank String> stopIds,
+            @Positive int frequencyMinutes,
+            @Positive int minutesPerStop
+    ) {
+    }
+
+    /**
      * Returns every stop in the RouteWise network.
      */
     @GetMapping("/stops")
     public List<Stop> getAllStops() {
         return transitService.getAllStops();
+    }
+
+    /**
+     * Creates a new stop in the network.
+     */
+    @PostMapping("/stops")
+    public ResponseEntity<Stop> createStop(@Valid @RequestBody CreateStopRequest request) {
+        Stop created = transitService.createStop(
+                request.id(),
+                request.name(),
+                request.zone(),
+                request.type()
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     /**
@@ -56,6 +102,23 @@ public class TransitController {
     @GetMapping("/routes")
     public List<Route> getAllRoutes() {
         return transitService.getAllRoutes();
+    }
+
+    /**
+     * Creates a new route connecting existing stops.
+     */
+    @PostMapping("/routes")
+    public ResponseEntity<Route> createRoute(@Valid @RequestBody CreateRouteRequest request) {
+        Route created = transitService.createRoute(
+                request.id(),
+                request.code(),
+                request.name(),
+                request.mode(),
+                request.stopIds(),
+                request.frequencyMinutes(),
+                request.minutesPerStop()
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     /**

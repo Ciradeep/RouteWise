@@ -1,6 +1,8 @@
 package com.routewise.service;
 
+import com.routewise.model.AlertStatus;
 import com.routewise.model.Route;
+import com.routewise.model.ServiceAlert;
 import com.routewise.model.Stop;
 import com.routewise.model.TripLeg;
 import com.routewise.model.TripPlan;
@@ -8,38 +10,50 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
-import java.util.Set;
+import java.util.PriorityQueue;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Plans shortest-hop journeys across the RouteWise transit network using Breadth-First Search.
+ * Plans fastest-time journeys across the RouteWise transit network using Dijkstra's algorithm,
+ * factoring in live route delays, suspensions, and transfer time.
  */
 @Service
 public class RoutePlannerService {
 
-    private final TransitService transitService;
+    static final int TRANSFER_PENALTY_MINUTES = 4;
 
-    public RoutePlannerService(TransitService transitService) {
+    private final TransitService transitService;
+    private final AlertService alertService;
+
+    public RoutePlannerService(TransitService transitService, AlertService alertService) {
         this.transitService = transitService;
+        this.alertService = alertService;
     }
 
     private record Edge(String nextStopId, Route route) {
     }
 
-    private record PathStep(String fromStopId, String toStopId, Route route) {
+    private record State(String stopId, String routeId) {
+    }
+
+    private record QueueEntry(State state, int minutes) {
+    }
+
+    private record PathStep(State previousState, String fromStopId, String toStopId, Route route) {
+    }
+
+    private record SearchResult(int totalMinutes, List<PathStep> steps) {
     }
 
     /**
-     * Finds a shortest-hop trip plan between two stop IDs.
+     * Finds the fastest trip plan between two stop IDs based on current travel times and live alerts.
      */
     public TripPlan planTrip(String fromStopId, String toStopId) {
         Stop origin = resolveStop(fromStopId);
@@ -49,13 +63,13 @@ public class RoutePlannerService {
             return new TripPlan(
                     origin.id(), origin.name(),
                     destination.id(), destination.name(),
-                    0, 0, List.of()
+                    0, 0, 0, List.of()
             );
         }
 
-        Map<String, List<Edge>> graph = buildGraph();
-        List<PathStep> steps = findShortestSteps(origin.id(), destination.id(), graph);
-        if (steps.isEmpty()) {
+        Map<String, List<Edge>> graph = buildActiveGraph();
+        SearchResult result = findFastestSteps(origin.id(), destination.id(), graph);
+        if (result == null) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND,
                     "No transit route found from " + origin.id() + " to " + destination.id()
@@ -64,12 +78,13 @@ public class RoutePlannerService {
 
         Map<String, Stop> stopsById = transitService.getAllStops().stream()
                 .collect(Collectors.toMap(Stop::id, Function.identity()));
-        List<TripLeg> legs = mergeStepsIntoLegs(steps, stopsById);
+        List<TripLeg> legs = mergeStepsIntoLegs(result.steps(), stopsById);
 
         return new TripPlan(
                 origin.id(), origin.name(),
                 destination.id(), destination.name(),
-                steps.size(),
+                result.totalMinutes(),
+                result.steps().size(),
                 Math.max(0, legs.size() - 1),
                 legs
         );
@@ -82,9 +97,12 @@ public class RoutePlannerService {
                 ));
     }
 
-    private Map<String, List<Edge>> buildGraph() {
+    private Map<String, List<Edge>> buildActiveGraph() {
         Map<String, List<Edge>> graph = new HashMap<>();
         for (Route route : transitService.getAllRoutes()) {
+            if (isSuspended(route.id())) {
+                continue;
+            }
             List<String> stopIds = route.stopIds();
             for (int i = 0; i < stopIds.size() - 1; i++) {
                 String a = stopIds.get(i);
@@ -96,67 +114,73 @@ public class RoutePlannerService {
         return graph;
     }
 
-    private List<PathStep> findShortestSteps(
+    private SearchResult findFastestSteps(
             String originId,
             String destinationId,
             Map<String, List<Edge>> graph
     ) {
-        Queue<String> queue = new ArrayDeque<>();
-        Set<String> visited = new HashSet<>();
-        Map<String, PathStep> previousStep = new HashMap<>();
+        PriorityQueue<QueueEntry> queue = new PriorityQueue<>(Comparator.comparingInt(QueueEntry::minutes));
+        Map<State, Integer> bestMinutes = new HashMap<>();
+        Map<State, PathStep> previousStep = new HashMap<>();
 
-        queue.add(originId);
-        visited.add(originId);
+        State start = new State(originId, null);
+        bestMinutes.put(start, 0);
+        queue.add(new QueueEntry(start, 0));
 
         while (!queue.isEmpty()) {
-            String current = queue.poll();
-            if (current.equals(destinationId)) {
-                return reconstructSteps(originId, destinationId, previousStep);
+            QueueEntry current = queue.poll();
+            State currentState = current.state();
+            if (current.minutes() > bestMinutes.getOrDefault(currentState, Integer.MAX_VALUE)) {
+                continue;
+            }
+            if (currentState.stopId().equals(destinationId)) {
+                return new SearchResult(current.minutes(), reconstructSteps(start, currentState, previousStep));
             }
 
-            PathStep incoming = previousStep.get(current);
-            String activeRouteId = incoming != null ? incoming.route().id() : null;
+            for (Edge edge : graph.getOrDefault(currentState.stopId(), List.of())) {
+                Route route = edge.route();
+                boolean isNewBoarding = !route.id().equals(currentState.routeId());
+                int transferPenalty = (currentState.routeId() != null && isNewBoarding)
+                        ? TRANSFER_PENALTY_MINUTES
+                        : 0;
+                int boardingDelay = isNewBoarding ? delayMinutesForRoute(route.id()) : 0;
+                int nextMinutes = current.minutes() + route.minutesPerStop() + transferPenalty + boardingDelay;
 
-            for (Edge edge : orderedEdges(graph.getOrDefault(current, List.of()), activeRouteId)) {
-                if (visited.add(edge.nextStopId())) {
-                    previousStep.put(edge.nextStopId(), new PathStep(current, edge.nextStopId(), edge.route()));
-                    queue.add(edge.nextStopId());
+                State nextState = new State(edge.nextStopId(), route.id());
+                if (nextMinutes < bestMinutes.getOrDefault(nextState, Integer.MAX_VALUE)) {
+                    bestMinutes.put(nextState, nextMinutes);
+                    previousStep.put(nextState, new PathStep(currentState, currentState.stopId(), edge.nextStopId(), route));
+                    queue.add(new QueueEntry(nextState, nextMinutes));
                 }
             }
         }
 
-        return List.of();
+        return null;
     }
 
-    // Check edges on the current route first so equal-length paths avoid extra transfers.
-    private List<Edge> orderedEdges(List<Edge> edges, String activeRouteId) {
-        if (activeRouteId == null || edges.size() <= 1) {
-            return edges;
-        }
-        List<Edge> sameRoute = new ArrayList<>();
-        List<Edge> otherRoutes = new ArrayList<>();
-        for (Edge edge : edges) {
-            if (edge.route().id().equals(activeRouteId)) {
-                sameRoute.add(edge);
-            } else {
-                otherRoutes.add(edge);
-            }
-        }
-        sameRoute.addAll(otherRoutes);
-        return sameRoute;
+    private boolean isSuspended(String routeId) {
+        return alertService.findAlertForRoute(routeId)
+                .map(alert -> alert.status() == AlertStatus.SUSPENDED)
+                .orElse(false);
+    }
+
+    private int delayMinutesForRoute(String routeId) {
+        return alertService.findAlertForRoute(routeId)
+                .map(ServiceAlert::delayMinutes)
+                .orElse(0);
     }
 
     private List<PathStep> reconstructSteps(
-            String originId,
-            String destinationId,
-            Map<String, PathStep> previousStep
+            State start,
+            State target,
+            Map<State, PathStep> previousStep
     ) {
         List<PathStep> steps = new ArrayList<>();
-        String cursor = destinationId;
-        while (!cursor.equals(originId)) {
+        State cursor = target;
+        while (!cursor.equals(start)) {
             PathStep step = previousStep.get(cursor);
             steps.add(step);
-            cursor = step.fromStopId();
+            cursor = step.previousState();
         }
         Collections.reverse(steps);
         return steps;
@@ -184,6 +208,9 @@ public class RoutePlannerService {
     private TripLeg createLeg(Route route, List<String> stopIds, Map<String, Stop> stopsById) {
         String firstId = stopIds.get(0);
         String lastId = stopIds.get(stopIds.size() - 1);
+        int hops = stopIds.size() - 1;
+        int delay = delayMinutesForRoute(route.id());
+        int estimatedMinutes = (hops * route.minutesPerStop()) + delay;
         return new TripLeg(
                 route.id(),
                 route.code(),
@@ -193,6 +220,8 @@ public class RoutePlannerService {
                 stopsById.get(firstId).name(),
                 lastId,
                 stopsById.get(lastId).name(),
+                estimatedMinutes,
+                delay,
                 stopIds
         );
     }

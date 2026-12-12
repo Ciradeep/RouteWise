@@ -10,6 +10,7 @@ public record TripPlan(
         String fromStopName,
         String toStopId,
         String toStopName,
+        int estimatedMinutes,
         int totalHops,
         int transfers,
         List<TripLeg> legs
