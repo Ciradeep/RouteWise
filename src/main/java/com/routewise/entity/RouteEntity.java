@@ -1,21 +1,20 @@
 package com.routewise.entity;
 
 import com.routewise.model.Route;
-import jakarta.persistence.CollectionTable;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
-import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OrderColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Database table mapping for a transit route and its ordered stops.
+ * Database table mapping for a transit route and its ordered stops and departures.
  */
 @Entity
 @Table(name = "routes")
@@ -34,15 +33,28 @@ public class RouteEntity {
     @Column(nullable = false)
     private String mode;
 
-    @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "route_stops", joinColumns = @JoinColumn(name = "route_id"))
-    @OrderColumn(name = "stop_order")
-    @Column(name = "stop_id", nullable = false)
-    private List<String> stopIds = new ArrayList<>();
+    @OneToMany(mappedBy = "route", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @OrderBy("stopOrder ASC")
+    private List<RouteStopEntity> stops = new ArrayList<>();
 
     private int frequencyMinutes;
 
     private int minutesPerStop;
+
+    @Column(nullable = false)
+    private String operator;
+
+    @Column(nullable = false)
+    private String dataSource;
+
+    @Column(nullable = false)
+    private boolean routeVerified;
+
+    @Column(nullable = false)
+    private boolean scheduleVerified;
+
+    @Column(nullable = false, length = 500)
+    private String scheduleNote;
 
     protected RouteEntity() {
     }
@@ -52,17 +64,29 @@ public class RouteEntity {
             String code,
             String name,
             String mode,
-            List<String> stopIds,
             int frequencyMinutes,
-            int minutesPerStop
+            int minutesPerStop,
+            String operator,
+            String dataSource,
+            boolean routeVerified,
+            boolean scheduleVerified,
+            String scheduleNote
     ) {
         this.id = id;
         this.code = code;
         this.name = name;
         this.mode = mode;
-        this.stopIds = new ArrayList<>(stopIds);
         this.frequencyMinutes = frequencyMinutes;
         this.minutesPerStop = minutesPerStop;
+        this.operator = operator;
+        this.dataSource = dataSource;
+        this.routeVerified = routeVerified;
+        this.scheduleVerified = scheduleVerified;
+        this.scheduleNote = scheduleNote;
+    }
+
+    public void addStop(StopEntity stop, int stopOrder, int minutesFromPrevious) {
+        stops.add(new RouteStopEntity(this, stop, stopOrder, minutesFromPrevious));
     }
 
     public String getId() {
@@ -81,8 +105,12 @@ public class RouteEntity {
         return mode;
     }
 
+    public List<RouteStopEntity> getStops() {
+        return stops;
+    }
+
     public List<String> getStopIds() {
-        return stopIds;
+        return stops.stream().map(rs -> rs.getStop().getId()).toList();
     }
 
     public int getFrequencyMinutes() {
@@ -93,7 +121,40 @@ public class RouteEntity {
         return minutesPerStop;
     }
 
+    public String getOperator() {
+        return operator;
+    }
+
+    public String getDataSource() {
+        return dataSource;
+    }
+
+    public boolean isRouteVerified() {
+        return routeVerified;
+    }
+
+    public boolean isScheduleVerified() {
+        return scheduleVerified;
+    }
+
+    public String getScheduleNote() {
+        return scheduleNote;
+    }
+
     public Route toModel() {
-        return new Route(id, code, name, mode, stopIds, frequencyMinutes, minutesPerStop);
+        return new Route(
+                id,
+                code,
+                name,
+                mode,
+                getStopIds(),
+                frequencyMinutes,
+                minutesPerStop,
+                operator,
+                dataSource,
+                routeVerified,
+                scheduleVerified,
+                scheduleNote
+        );
     }
 }

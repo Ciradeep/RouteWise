@@ -1,11 +1,14 @@
 package com.routewise.controller;
 
 import com.routewise.model.Route;
+import com.routewise.model.RouteDeparture;
 import com.routewise.model.Stop;
+import com.routewise.service.ScheduleService;
 import com.routewise.service.TransitService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,19 +19,22 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalTime;
 import java.util.List;
 
 /**
- * Exposes REST endpoints for querying and creating public transport stops and routes.
+ * Exposes REST endpoints for querying and creating public transport stops, routes, and schedules.
  */
 @RestController
 @RequestMapping("/api")
 public class TransitController {
 
     private final TransitService transitService;
+    private final ScheduleService scheduleService;
 
-    public TransitController(TransitService transitService) {
+    public TransitController(TransitService transitService, ScheduleService scheduleService) {
         this.transitService = transitService;
+        this.scheduleService = scheduleService;
     }
 
     /**
@@ -53,6 +59,16 @@ public class TransitController {
             @NotEmpty List<@NotBlank String> stopIds,
             @Positive int frequencyMinutes,
             @Positive int minutesPerStop
+    ) {
+    }
+
+    /**
+     * Request payload for adding a departure time to a route timetable.
+     */
+    public record CreateDepartureRequest(
+            @NotBlank String direction,
+            @NotNull LocalTime departureTime,
+            boolean verified
     ) {
     }
 
@@ -127,5 +143,30 @@ public class TransitController {
     @GetMapping("/routes/{id}")
     public ResponseEntity<Route> getRouteById(@PathVariable String id) {
         return ResponseEntity.of(transitService.findRouteById(id));
+    }
+
+    /**
+     * Returns scheduled departures for a route.
+     */
+    @GetMapping("/routes/{id}/departures")
+    public List<RouteDeparture> getRouteDepartures(@PathVariable String id) {
+        return scheduleService.getDeparturesForRoute(id);
+    }
+
+    /**
+     * Adds a scheduled departure time to a route.
+     */
+    @PostMapping("/routes/{id}/departures")
+    public ResponseEntity<RouteDeparture> addRouteDeparture(
+            @PathVariable String id,
+            @Valid @RequestBody CreateDepartureRequest request
+    ) {
+        RouteDeparture created = scheduleService.addDeparture(
+                id,
+                request.direction(),
+                request.departureTime(),
+                request.verified()
+        );
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 }

@@ -26,14 +26,22 @@ public class StopEntity {
     @Column(nullable = false)
     private String type;
 
+    @Column(nullable = false)
+    private String dataSource;
+
+    @Column(nullable = false)
+    private boolean verified;
+
     protected StopEntity() {
     }
 
-    public StopEntity(String id, String name, String zone, String type) {
+    public StopEntity(String id, String name, String zone, String type, String dataSource, boolean verified) {
         this.id = id;
         this.name = name;
         this.zone = zone;
         this.type = type;
+        this.dataSource = dataSource;
+        this.verified = verified;
     }
 
     public String getId() {
@@ -52,7 +60,15 @@ public class StopEntity {
         return type;
     }
 
+    public String getDataSource() {
+        return dataSource;
+    }
+
+    public boolean isVerified() {
+        return verified;
+    }
+
     public Stop toModel() {
-        return new Stop(id, name, zone, type);
+        return new Stop(id, name, zone, type, dataSource, verified);
     }
 }

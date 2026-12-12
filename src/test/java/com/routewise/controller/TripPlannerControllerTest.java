@@ -25,34 +25,38 @@ class TripPlannerControllerTest {
     private AlertService alertService;
 
     @Test
-    void planEndpointReturnsFastestTripJson() throws Exception {
-        mockMvc.perform(get("/api/plan").param("from", "S4").param("to", "S6"))
+    void planEndpointReturnsScheduledJourneyAndAlternatives() throws Exception {
+        mockMvc.perform(get("/api/plan")
+                        .param("from", "CBE_UKK")
+                        .param("to", "CBE_APT")
+                        .param("time", "09:00"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.fromStopId").value("S4"))
-                .andExpect(jsonPath("$.toStopId").value("S6"))
-                .andExpect(jsonPath("$.estimatedMinutes").value(20))
-                .andExpect(jsonPath("$.totalHops").value(3))
-                .andExpect(jsonPath("$.transfers").value(1))
-                .andExpect(jsonPath("$.legs.length()").value(2))
-                .andExpect(jsonPath("$.legs[0].routeCode").value("M1"))
-                .andExpect(jsonPath("$.legs[1].routeCode").value("M2"));
+                .andExpect(jsonPath("$.fromStopId").value("CBE_UKK"))
+                .andExpect(jsonPath("$.toStopId").value("CBE_APT"))
+                .andExpect(jsonPath("$.departureTime").value("09:05"))
+                .andExpect(jsonPath("$.arrivalTime").value("09:35"))
+                .andExpect(jsonPath("$.estimatedMinutes").value(35))
+                .andExpect(jsonPath("$.waitingMinutes").value(5))
+                .andExpect(jsonPath("$.legs[0].routeCode").value("90A"))
+                .andExpect(jsonPath("$.alternatives.length()").value(1));
     }
 
     @Test
-    void planEndpointReroutesWhenAlertIsActive() throws Exception {
-        alertService.reportAlert("R2", AlertStatus.DELAYED, 10, "Signal failure");
+    void planEndpointReroutesWhenDirectRouteIsCancelled() throws Exception {
+        alertService.reportAlert("R_90A", AlertStatus.CANCELLED, 0, "Cancelled");
 
-        mockMvc.perform(get("/api/plan").param("from", "S4").param("to", "S6"))
+        mockMvc.perform(get("/api/plan")
+                        .param("from", "CBE_UKK")
+                        .param("to", "CBE_APT")
+                        .param("time", "09:00"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.estimatedMinutes").value(24))
-                .andExpect(jsonPath("$.transfers").value(0))
-                .andExpect(jsonPath("$.legs.length()").value(1))
-                .andExpect(jsonPath("$.legs[0].routeCode").value("B20"));
+                .andExpect(jsonPath("$.transfers").value(1))
+                .andExpect(jsonPath("$.activeAlerts[0].routeId").value("R_90A"));
     }
 
     @Test
     void planEndpointReturns404WhenStopIsUnknown() throws Exception {
-        mockMvc.perform(get("/api/plan").param("from", "UNKNOWN").param("to", "S6"))
+        mockMvc.perform(get("/api/plan").param("from", "UNKNOWN").param("to", "CBE_APT"))
                 .andExpect(status().isNotFound());
     }
 }

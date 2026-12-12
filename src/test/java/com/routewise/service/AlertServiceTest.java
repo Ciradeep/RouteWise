@@ -23,37 +23,40 @@ class AlertServiceTest {
 
     @Test
     void reportAndClearAlertUpdatesActiveAlerts() {
-        ServiceAlert saved = alertService.reportAlert("r2", AlertStatus.DELAYED, 10, "Signal issue");
+        ServiceAlert saved = alertService.reportAlert("r_90a", AlertStatus.DELAYED, 15, "Avinashi Road traffic");
 
-        assertEquals("R2", saved.routeId());
+        assertEquals("R_90A", saved.routeId());
         assertEquals(AlertStatus.DELAYED, saved.status());
-        assertEquals(10, saved.delayMinutes());
+        assertEquals(15, saved.delayMinutes());
         assertEquals(1, alertService.getAllAlerts().size());
 
-        assertTrue(alertService.clearAlert("R2"));
-        assertFalse(alertService.clearAlert("R2"));
+        assertTrue(alertService.clearAlert("R_90A"));
+        assertFalse(alertService.clearAlert("R_90A"));
         assertTrue(alertService.getAllAlerts().isEmpty());
     }
 
     @Test
-    void reportSuspendedNormalizesDelayToZero() {
-        ServiceAlert saved = alertService.reportAlert("R1", AlertStatus.SUSPENDED, 15, "Power outage");
+    void reportCancelledAndDisruptedAlertsNormalizeDelay() {
+        ServiceAlert disrupted = alertService.reportAlert("R_70", AlertStatus.DISRUPTED, 8, "Road work");
+        assertEquals(AlertStatus.DISRUPTED, disrupted.status());
+        assertEquals(8, disrupted.delayMinutes());
 
-        assertEquals(AlertStatus.SUSPENDED, saved.status());
-        assertEquals(0, saved.delayMinutes());
+        ServiceAlert cancelled = alertService.reportAlert("R_1D", AlertStatus.CANCELLED, 20, "Trip cancelled");
+        assertEquals(AlertStatus.CANCELLED, cancelled.status());
+        assertEquals(0, cancelled.delayMinutes());
     }
 
     @Test
     void reportAlertValidatesRouteAndDelay() {
         ResponseStatusException missingRoute = assertThrows(
                 ResponseStatusException.class,
-                () -> alertService.reportAlert("R999", AlertStatus.DELAYED, 5, "Unknown")
+                () -> alertService.reportAlert("R_999", AlertStatus.DELAYED, 5, "Unknown")
         );
         assertEquals(HttpStatus.NOT_FOUND, missingRoute.getStatusCode());
 
         ResponseStatusException invalidDelay = assertThrows(
                 ResponseStatusException.class,
-                () -> alertService.reportAlert("R1", AlertStatus.DELAYED, 0, "Zero delay")
+                () -> alertService.reportAlert("R_70", AlertStatus.DELAYED, 0, "Zero delay")
         );
         assertEquals(HttpStatus.BAD_REQUEST, invalidDelay.getStatusCode());
     }

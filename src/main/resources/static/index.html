@@ -3,15 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>RouteWise — Public Transport Intelligence</title>
+    <title>RouteWise — Coimbatore Bus Journey Planner</title>
     <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
 <header class="topbar">
     <div class="container topbar-inner">
         <div>
-            <h1>RouteWise</h1>
-            <p class="subtitle">Public Transport Intelligence System</p>
+            <h1>RouteWise <span class="city-pill">Coimbatore, TN</span></h1>
+            <p class="subtitle">Smart Public Transport Journey Planner &bull; TNSTC City Bus Network</p>
         </div>
         <div class="topbar-actions">
             <span id="status-badge" class="badge badge-muted">Checking status...</span>
@@ -21,105 +21,166 @@
 </header>
 
 <main class="container grid">
-    <!-- Trip Planner -->
+    <!-- Smart Trip Planner -->
     <section class="card card-wide">
         <div class="card-header">
-            <h2>Smart Trip Planner</h2>
-            <span class="hint">Fastest route using Dijkstra + live delays</span>
+            <h2>Bus Journey Planner</h2>
+            <span class="hint">Schedule-aware Dijkstra routing &bull; Delays &amp; alternatives</span>
         </div>
 
         <form id="plan-form" class="plan-controls">
             <label>
-                From Stop
+                From Bus Stop
                 <select id="from-stop" required></select>
             </label>
-            <button type="button" id="swap-stops" class="btn btn-secondary" title="Swap stops">⇄</button>
+            <button type="button" id="swap-stops" class="btn btn-secondary" title="Swap stops">&#8644;</button>
             <label>
-                To Stop
+                To Bus Stop
                 <select id="to-stop" required></select>
             </label>
-            <button type="submit" class="btn btn-primary">Find Fastest Route</button>
+            <label>
+                Depart At
+                <input id="plan-time" type="time" required>
+            </label>
+            <button type="submit" class="btn btn-primary">Find Journeys</button>
         </form>
 
         <div id="plan-result" class="result-box">
-            <p class="muted">Select an origin and destination to plan your trip.</p>
+            <p class="muted">Select your starting stop, destination, and departure time.</p>
         </div>
     </section>
 
     <!-- Live Service Alerts -->
     <section class="card">
         <div class="card-header">
-            <h2>Live Service Alerts</h2>
-            <span class="hint">Simulate delays or closures</span>
+            <h2>Service Alerts &amp; Disruptions</h2>
+            <span class="hint">Delays, disruptions, cancellations</span>
         </div>
 
         <form id="alert-form" class="stack-form">
             <div class="form-row">
                 <label>
-                    Route
+                    Bus Route
                     <select id="alert-route" required></select>
                 </label>
                 <label>
-                    Status
+                    Alert Type
                     <select id="alert-status" required>
                         <option value="DELAYED">DELAYED</option>
+                        <option value="DISRUPTED">DISRUPTED</option>
+                        <option value="CANCELLED">CANCELLED</option>
                         <option value="SUSPENDED">SUSPENDED</option>
                     </select>
                 </label>
                 <label id="delay-field">
                     Delay (min)
-                    <input id="alert-delay" type="number" min="1" value="10" required>
+                    <input id="alert-delay" type="number" min="0" value="15" required>
                 </label>
             </div>
             <label>
                 Reason
-                <input id="alert-reason" type="text" placeholder="e.g. Signal check near Central" value="Signal check">
+                <input id="alert-reason" type="text" placeholder="e.g. Heavy traffic on Avinashi Road" value="Heavy traffic near Gandhipuram">
             </label>
-            <button type="submit" class="btn btn-warning">Report Alert</button>
+            <button type="submit" class="btn btn-warning">Report Service Alert</button>
         </form>
 
         <div id="alerts-feedback" class="feedback" hidden></div>
         <ul id="alerts-list" class="list"></ul>
     </section>
 
-    <!-- Network Explorer -->
+    <!-- Timetable Viewer -->
     <section class="card">
         <div class="card-header">
-            <h2>Transit Network</h2>
+            <h2>Bus Timetable Viewer</h2>
+            <span id="timetable-status" class="hint">Select a route</span>
+        </div>
+
+        <div class="form-row">
+            <label>
+                Route
+                <select id="timetable-route"></select>
+            </label>
+        </div>
+        <div id="timetable-note" class="notice-box muted"></div>
+        <div id="timetable-grid" class="timetable-grid"></div>
+
+        <details class="admin-details">
+            <summary>Add Verified Departure Time</summary>
+            <form id="departure-form" class="stack-form">
+                <div class="form-row">
+                    <label>
+                        Direction
+                        <select id="dep-direction">
+                            <option value="OUTBOUND">OUTBOUND</option>
+                            <option value="RETURN">RETURN</option>
+                        </select>
+                    </label>
+                    <label>
+                        Departure Time
+                        <input id="dep-time" type="time" value="09:00" required>
+                    </label>
+                </div>
+                <button type="submit" class="btn btn-secondary">Save Departure</button>
+            </form>
+            <div id="dep-feedback" class="feedback" hidden></div>
+        </details>
+    </section>
+
+    <!-- Network & Admin -->
+    <section class="card card-wide">
+        <div class="card-header">
+            <h2>Coimbatore Bus Routes &amp; Data Sources</h2>
             <span id="network-counts" class="hint">Loading...</span>
         </div>
 
-        <h3>Routes</h3>
-        <ul id="routes-list" class="list"></ul>
+        <ul id="routes-list" class="routes-grid"></ul>
 
-        <h3>Add New Stop</h3>
-        <form id="stop-form" class="stack-form">
-            <div class="form-row">
-                <label>
-                    ID
-                    <input id="stop-id" type="text" placeholder="S7" required>
-                </label>
-                <label>
-                    Name
-                    <input id="stop-name" type="text" placeholder="Science Museum" required>
-                </label>
-            </div>
-            <div class="form-row">
-                <label>
-                    Zone
-                    <input id="stop-zone" type="text" placeholder="Zone 2" required>
-                </label>
-                <label>
-                    Type
-                    <select id="stop-type">
-                        <option value="BUS">BUS</option>
-                        <option value="METRO">METRO</option>
-                    </select>
-                </label>
-            </div>
-            <button type="submit" class="btn btn-secondary">Add Stop</button>
-        </form>
-        <div id="stop-feedback" class="feedback" hidden></div>
+        <div class="admin-grid">
+            <details class="admin-details">
+                <summary>Add New Bus Stop</summary>
+                <form id="stop-form" class="stack-form">
+                    <div class="form-row">
+                        <label>ID <input id="stop-id" type="text" placeholder="CBE_RS" required></label>
+                        <label>Name <input id="stop-name" type="text" placeholder="R.S. Puram" required></label>
+                    </div>
+                    <div class="form-row">
+                        <label>Area / Zone <input id="stop-zone" type="text" placeholder="West Central" required></label>
+                        <label>
+                            Type
+                            <select id="stop-type">
+                                <option value="BUS_STOP">BUS_STOP</option>
+                                <option value="BUS_HUB">BUS_HUB</option>
+                                <option value="RAILWAY_INTERCHANGE">RAILWAY_INTERCHANGE</option>
+                                <option value="AIRPORT_STOP">AIRPORT_STOP</option>
+                            </select>
+                        </label>
+                    </div>
+                    <button type="submit" class="btn btn-secondary">Add Stop</button>
+                </form>
+                <div id="stop-feedback" class="feedback" hidden></div>
+            </details>
+
+            <details class="admin-details">
+                <summary>Add New Bus Route</summary>
+                <form id="route-form" class="stack-form">
+                    <div class="form-row">
+                        <label>Route ID <input id="route-id" type="text" placeholder="R_10B" required></label>
+                        <label>Bus No. <input id="route-code" type="text" placeholder="10B" required></label>
+                        <label>Name <input id="route-name" type="text" placeholder="Saibaba Colony - Kalapatti" required></label>
+                    </div>
+                    <label>
+                        Stop IDs (comma-separated, in order)
+                        <input id="route-stops" type="text" placeholder="CBE_SBC, CBE_GND, CBE_PLM" required>
+                    </label>
+                    <div class="form-row">
+                        <label>Frequency (min) <input id="route-freq" type="number" min="1" value="20" required></label>
+                        <label>Min / Stop <input id="route-min-stop" type="number" min="1" value="5" required></label>
+                    </div>
+                    <button type="submit" class="btn btn-secondary">Add Route</button>
+                </form>
+                <div id="route-feedback" class="feedback" hidden></div>
+            </details>
+        </div>
     </section>
 </main>
 

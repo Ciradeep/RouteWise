@@ -8,8 +8,10 @@ import com.routewise.repository.RouteRepository;
 import com.routewise.repository.StopRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -59,7 +61,9 @@ public class TransitService {
                 normalizedId,
                 name.trim(),
                 zone.trim(),
-                type.trim().toUpperCase(Locale.ROOT)
+                type.trim().toUpperCase(Locale.ROOT),
+                "USER_ADDED",
+                false
         );
         return stopRepository.save(entity).toModel();
     }
@@ -71,6 +75,13 @@ public class TransitService {
         return routeRepository.findAllByOrderByIdAsc().stream()
                 .map(RouteEntity::toModel)
                 .toList();
+    }
+
+    /**
+     * Returns all route entities (with stop timings) for journey planning.
+     */
+    public List<RouteEntity> getAllRouteEntities() {
+        return routeRepository.findAllByOrderByIdAsc();
     }
 
     /**
@@ -86,6 +97,7 @@ public class TransitService {
     /**
      * Creates and persists a new route connecting existing stops.
      */
+    @Transactional
     public Route createRoute(
             String id,
             String code,
@@ -106,10 +118,14 @@ public class TransitService {
         if (normalizedStopIds.size() < 2) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A route must contain at least 2 stops");
         }
+
+        List<StopEntity> stopEntities = new ArrayList<>();
         for (String stopId : normalizedStopIds) {
-            if (!stopRepository.existsById(stopId)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown stop ID: " + stopId);
-            }
+            StopEntity stop = stopRepository.findById(stopId)
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "Unknown stop ID: " + stopId
+                    ));
+            stopEntities.add(stop);
         }
 
         RouteEntity entity = new RouteEntity(
@@ -117,10 +133,17 @@ public class TransitService {
                 code.trim().toUpperCase(Locale.ROOT),
                 name.trim(),
                 mode.trim().toUpperCase(Locale.ROOT),
-                normalizedStopIds,
                 frequencyMinutes,
-                minutesPerStop
+                minutesPerStop,
+                "TNSTC",
+                "USER_ADDED",
+                false,
+                false,
+                "User-added route (no timetable departures added yet)"
         );
+        for (int i = 0; i < stopEntities.size(); i++) {
+            entity.addStop(stopEntities.get(i), i, i == 0 ? 0 : minutesPerStop);
+        }
         return routeRepository.save(entity).toModel();
     }
 

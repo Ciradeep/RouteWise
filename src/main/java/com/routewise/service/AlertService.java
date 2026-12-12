@@ -14,7 +14,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Tracks persistent service delays and suspensions per transit route.
+ * Tracks persistent service delays, disruptions, cancellations, and suspensions per transit route.
  */
 @Service
 public class AlertService {
@@ -48,7 +48,7 @@ public class AlertService {
     }
 
     /**
-     * Reports or updates a delay or suspension alert for a route.
+     * Reports or updates a delay, disruption, cancellation, or suspension alert for a route.
      */
     public ServiceAlert reportAlert(String routeId, AlertStatus status, int delayMinutes, String reason) {
         Route route = transitService.findRouteById(routeId)
@@ -68,7 +68,8 @@ public class AlertService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "delayMinutes cannot be negative");
         }
 
-        int normalizedDelay = status == AlertStatus.SUSPENDED ? 0 : delayMinutes;
+        boolean unavailable = status == AlertStatus.SUSPENDED || status == AlertStatus.CANCELLED;
+        int normalizedDelay = unavailable ? 0 : delayMinutes;
         String normalizedReason = (reason == null || reason.isBlank()) ? "Service disruption" : reason.trim();
         ServiceAlertEntity saved = alertRepository.save(
                 new ServiceAlertEntity(route.id(), status, normalizedDelay, normalizedReason)

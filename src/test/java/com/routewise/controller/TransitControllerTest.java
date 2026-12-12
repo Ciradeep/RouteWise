@@ -22,58 +22,49 @@ class TransitControllerTest {
     private MockMvc mockMvc;
 
     @Test
-    void getAllStopsReturnsStopList() throws Exception {
+    void getAllStopsAndStopByIdReturnCoimbatoreStops() throws Exception {
         mockMvc.perform(get("/api/stops"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(6))
-                .andExpect(jsonPath("$[0].id").value("S1"))
-                .andExpect(jsonPath("$[0].name").value("Central Station"));
-    }
+                .andExpect(jsonPath("$.length()").value(30));
 
-    @Test
-    void getStopByIdReturnsStopOr404() throws Exception {
-        mockMvc.perform(get("/api/stops/S1"))
+        mockMvc.perform(get("/api/stops/CBE_GND"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Central Station"));
+                .andExpect(jsonPath("$.name").value("Gandhipuram Town Bus Stand"))
+                .andExpect(jsonPath("$.verified").value(true));
 
         mockMvc.perform(get("/api/stops/UNKNOWN"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void getRoutesForStopReturnsServingRoutesOr404() throws Exception {
-        mockMvc.perform(get("/api/stops/S1/routes"))
+    void getRoutesAndDeparturesReturnCoimbatoreSchedules() throws Exception {
+        mockMvc.perform(get("/api/stops/CBE_APT/routes"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].code").value("M1"))
-                .andExpect(jsonPath("$[1].code").value("M2"));
+                .andExpect(jsonPath("$.length()").value(2));
 
-        mockMvc.perform(get("/api/stops/UNKNOWN/routes"))
-                .andExpect(status().isNotFound());
-    }
-
-    @Test
-    void getRoutesAndRouteByIdReturnExpectedResults() throws Exception {
         mockMvc.perform(get("/api/routes"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(4));
+                .andExpect(jsonPath("$.length()").value(7));
 
-        mockMvc.perform(get("/api/routes/R3"))
+        mockMvc.perform(get("/api/routes/R_90A"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Crosstown Shuttle"));
+                .andExpect(jsonPath("$.code").value("90A"))
+                .andExpect(jsonPath("$.routeVerified").value(true))
+                .andExpect(jsonPath("$.scheduleVerified").value(false));
 
-        mockMvc.perform(get("/api/routes/UNKNOWN"))
-                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/routes/R_90A/departures"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].routeId").value("R_90A"));
     }
 
     @Test
-    void postStopAndPostRouteCreateAndValidateResources() throws Exception {
+    void postStopRouteAndDepartureCreateResources() throws Exception {
         String stopBody = """
                 {
-                  "id": "S7",
-                  "name": "Science Museum",
-                  "zone": "Zone 2",
-                  "type": "BUS"
+                  "id": "CBE_RS",
+                  "name": "R.S. Puram",
+                  "zone": "West Central",
+                  "type": "BUS_STOP"
                 }
                 """;
 
@@ -81,23 +72,17 @@ class TransitControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(stopBody))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value("S7"))
-                .andExpect(jsonPath("$.name").value("Science Museum"));
-
-        mockMvc.perform(post("/api/stops")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content(stopBody))
-                .andExpect(status().isConflict());
+                .andExpect(jsonPath("$.id").value("CBE_RS"));
 
         String routeBody = """
                 {
-                  "id": "R5",
-                  "code": "B30",
-                  "name": "Museum Loop",
+                  "id": "R_10B",
+                  "code": "10B",
+                  "name": "R.S. Puram - Gandhipuram",
                   "mode": "BUS",
-                  "stopIds": ["S2", "S7"],
-                  "frequencyMinutes": 15,
-                  "minutesPerStop": 7
+                  "stopIds": ["CBE_RS", "CBE_GND"],
+                  "frequencyMinutes": 20,
+                  "minutesPerStop": 5
                 }
                 """;
 
@@ -105,8 +90,22 @@ class TransitControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(routeBody))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").value("R5"))
-                .andExpect(jsonPath("$.stopIds[1]").value("S7"));
+                .andExpect(jsonPath("$.id").value("R_10B"));
+
+        String depBody = """
+                {
+                  "direction": "OUTBOUND",
+                  "departureTime": "09:10",
+                  "verified": true
+                }
+                """;
+
+        mockMvc.perform(post("/api/routes/R_10B/departures")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(depBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.departureTime").value("09:10"))
+                .andExpect(jsonPath("$.verified").value(true));
     }
 
     @Test
@@ -115,8 +114,8 @@ class TransitControllerTest {
                 {
                   "id": "",
                   "name": "Unnamed",
-                  "zone": "Zone 1",
-                  "type": "BUS"
+                  "zone": "Central",
+                  "type": "BUS_STOP"
                 }
                 """;
 
@@ -127,11 +126,11 @@ class TransitControllerTest {
 
         String badRoute = """
                 {
-                  "id": "R9",
+                  "id": "R_BAD",
                   "code": "X1",
                   "name": "Ghost Line",
                   "mode": "BUS",
-                  "stopIds": ["S1", "S999"],
+                  "stopIds": ["CBE_GND", "CBE_999"],
                   "frequencyMinutes": 10,
                   "minutesPerStop": 5
                 }

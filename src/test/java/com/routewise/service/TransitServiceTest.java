@@ -23,52 +23,58 @@ class TransitServiceTest {
     private TransitService transitService;
 
     @Test
-    void getAllStopsReturnsConfiguredNetwork() {
-        assertEquals(6, transitService.getAllStops().size());
+    void getAllStopsAndRoutesReturnCoimbatoreNetwork() {
+        assertEquals(30, transitService.getAllStops().size());
+        assertEquals(7, transitService.getAllRoutes().size());
     }
 
     @Test
     void findStopByIdIsCaseInsensitive() {
-        var stop = transitService.findStopById("s1");
+        var stop = transitService.findStopById("cbe_gnd");
         assertTrue(stop.isPresent());
-        assertEquals("Central Station", stop.get().name());
+        assertEquals("Gandhipuram Town Bus Stand", stop.get().name());
+        assertTrue(stop.get().verified());
     }
 
     @Test
     void findStopByIdReturnsEmptyWhenMissing() {
-        assertTrue(transitService.findStopById("S999").isEmpty());
+        assertTrue(transitService.findStopById("CBE_999").isEmpty());
     }
 
     @Test
-    void findRoutesServingStopReturnsMatchingLines() {
-        List<Route> servingCentral = transitService.findRoutesServingStop("S1");
-        assertEquals(2, servingCentral.size());
-        assertEquals(List.of("R1", "R2"), servingCentral.stream().map(Route::id).toList());
+    void findRoutesServingStopReturnsAirportBuses() {
+        List<Route> airportRoutes = transitService.findRoutesServingStop("CBE_APT");
+        assertEquals(2, airportRoutes.size());
+        assertEquals(List.of("R_20A", "R_90A"), airportRoutes.stream().map(Route::id).toList());
     }
 
     @Test
     void createStopAndRoutePersistInDatabase() {
-        Stop museum = transitService.createStop("s7", "Science Museum", "Zone 2", "bus");
-        assertEquals("S7", museum.id());
-        assertEquals("BUS", museum.type());
-        assertTrue(transitService.findStopById("S7").isPresent());
+        Stop rsPuram = transitService.createStop("cbe_rs", "R.S. Puram", "West Central", "bus_stop");
+        assertEquals("CBE_RS", rsPuram.id());
+        assertEquals("BUS_STOP", rsPuram.type());
+        assertEquals("USER_ADDED", rsPuram.dataSource());
+        assertTrue(transitService.findStopById("CBE_RS").isPresent());
 
-        Route shuttle = transitService.createRoute("r5", "b30", "Museum Loop", "bus", List.of("S2", "S7"), 15, 7);
-        assertEquals("R5", shuttle.id());
-        assertEquals(List.of("S2", "S7"), shuttle.stopIds());
+        Route route10B = transitService.createRoute(
+                "r_10b", "10b", "Saibaba Colony - Kalapatti", "bus",
+                List.of("CBE_SBC", "CBE_GND", "CBE_PLM"), 20, 5
+        );
+        assertEquals("R_10B", route10B.id());
+        assertEquals(List.of("CBE_SBC", "CBE_GND", "CBE_PLM"), route10B.stopIds());
     }
 
     @Test
     void createStopRejectsDuplicatesAndCreateRouteRejectsUnknownStops() {
         ResponseStatusException duplicate = assertThrows(
                 ResponseStatusException.class,
-                () -> transitService.createStop("S1", "Duplicate", "Zone 1", "METRO")
+                () -> transitService.createStop("CBE_GND", "Duplicate", "Central", "BUS_HUB")
         );
         assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
 
         ResponseStatusException unknownStop = assertThrows(
                 ResponseStatusException.class,
-                () -> transitService.createRoute("R9", "X1", "Bad Route", "BUS", List.of("S1", "S999"), 10, 5)
+                () -> transitService.createRoute("R_BAD", "X1", "Bad Route", "BUS", List.of("CBE_GND", "CBE_999"), 10, 5)
         );
         assertEquals(HttpStatus.BAD_REQUEST, unknownStop.getStatusCode());
     }

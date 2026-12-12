@@ -5,5 +5,7 @@ package com.routewise.model;
  */
 public enum AlertStatus {
     DELAYED,
+    DISRUPTED,
+    CANCELLED,
     SUSPENDED
 }

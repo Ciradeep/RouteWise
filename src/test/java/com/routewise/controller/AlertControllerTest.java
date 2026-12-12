@@ -26,10 +26,10 @@ class AlertControllerTest {
     void createListAndDeleteAlertLifecycle() throws Exception {
         String body = """
                 {
-                  "routeId": "R2",
+                  "routeId": "R_90A",
                   "status": "DELAYED",
-                  "delayMinutes": 10,
-                  "reason": "Signal check"
+                  "delayMinutes": 15,
+                  "reason": "Avinashi Road traffic"
                 }
                 """;
 
@@ -37,27 +37,42 @@ class AlertControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.routeId").value("R2"))
+                .andExpect(jsonPath("$.routeId").value("R_90A"))
                 .andExpect(jsonPath("$.status").value("DELAYED"))
-                .andExpect(jsonPath("$.delayMinutes").value(10));
+                .andExpect(jsonPath("$.delayMinutes").value(15));
 
         mockMvc.perform(get("/api/alerts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].routeId").value("R2"));
+                .andExpect(jsonPath("$[0].routeId").value("R_90A"));
 
-        mockMvc.perform(delete("/api/alerts/R2"))
+        mockMvc.perform(delete("/api/alerts/R_90A"))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(delete("/api/alerts/R2"))
+        mockMvc.perform(delete("/api/alerts/R_90A"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
-    void postAlertReturns400ForInvalidStatus() throws Exception {
-        String body = """
+    void postAlertSupportsCancelledAndRejectsInvalidStatus() throws Exception {
+        String cancelled = """
                 {
-                  "routeId": "R2",
+                  "routeId": "R_70",
+                  "status": "CANCELLED",
+                  "delayMinutes": 0,
+                  "reason": "Maintenance"
+                }
+                """;
+
+        mockMvc.perform(post("/api/alerts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(cancelled))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        String invalid = """
+                {
+                  "routeId": "R_90A",
                   "status": "BROKEN",
                   "delayMinutes": 10,
                   "reason": "Test"
@@ -66,7 +81,7 @@ class AlertControllerTest {
 
         mockMvc.perform(post("/api/alerts")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
+                        .content(invalid))
                 .andExpect(status().isBadRequest());
     }
 }

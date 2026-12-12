@@ -20,13 +20,13 @@ class HomePageTest {
     private MockMvc mockMvc;
 
     @Test
-    void rootForwardsToRouteWiseDashboard() throws Exception {
+    void rootForwardsToCoimbatoreDashboard() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(forwardedUrl("index.html"));
 
         mockMvc.perform(get("/index.html"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Smart Trip Planner")));
+                .andExpect(content().string(containsString("Bus Journey Planner")));
     }
 }

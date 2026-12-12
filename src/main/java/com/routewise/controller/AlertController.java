@@ -83,7 +83,7 @@ public class AlertController {
         } catch (IllegalArgumentException ex) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Invalid status '" + rawStatus + "'. Use DELAYED or SUSPENDED."
+                    "Invalid status '" + rawStatus + "'. Use DELAYED, DISRUPTED, CANCELLED, or SUSPENDED."
             );
         }
     }

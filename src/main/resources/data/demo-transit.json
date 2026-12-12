@@ -1,0 +1,77 @@
+{
+  "datasetName": "RouteWise Generic Demonstration Dataset",
+  "stops": [
+    { "id": "S1", "name": "Central Station", "zone": "Zone 1", "type": "METRO", "dataSource": "DEMO", "verified": false },
+    { "id": "S2", "name": "City Hall", "zone": "Zone 1", "type": "METRO", "dataSource": "DEMO", "verified": false },
+    { "id": "S3", "name": "Tech Park", "zone": "Zone 2", "type": "BUS", "dataSource": "DEMO", "verified": false },
+    { "id": "S4", "name": "University Campus", "zone": "Zone 2", "type": "METRO", "dataSource": "DEMO", "verified": false },
+    { "id": "S5", "name": "Harbor Pier", "zone": "Zone 3", "type": "BUS", "dataSource": "DEMO", "verified": false },
+    { "id": "S6", "name": "International Airport", "zone": "Zone 4", "type": "METRO", "dataSource": "DEMO", "verified": false }
+  ],
+  "routes": [
+    {
+      "id": "R1",
+      "code": "M1",
+      "name": "Blue Metro Line",
+      "mode": "METRO",
+      "operator": "Demo Transit",
+      "dataSource": "DEMO",
+      "routeVerified": false,
+      "scheduleVerified": false,
+      "scheduleNote": "Demonstration schedule only",
+      "frequencyMinutes": 6,
+      "minutesPerStop": 3,
+      "stopIds": ["S1", "S2", "S4"],
+      "outboundDepartures": ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "15:00", "18:00", "21:00"],
+      "returnDepartures": ["06:15", "07:15", "08:15", "09:15", "10:15", "12:15", "15:15", "18:15", "21:15"]
+    },
+    {
+      "id": "R2",
+      "code": "M2",
+      "name": "Airport Express",
+      "mode": "METRO",
+      "operator": "Demo Transit",
+      "dataSource": "DEMO",
+      "routeVerified": false,
+      "scheduleVerified": false,
+      "scheduleNote": "Demonstration schedule only",
+      "frequencyMinutes": 15,
+      "minutesPerStop": 10,
+      "stopIds": ["S1", "S6"],
+      "outboundDepartures": ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "15:00", "18:00", "21:00"],
+      "returnDepartures": ["06:20", "07:20", "08:20", "09:20", "10:20", "12:20", "15:20", "18:20", "21:20"]
+    },
+    {
+      "id": "R3",
+      "code": "B10",
+      "name": "Crosstown Shuttle",
+      "mode": "BUS",
+      "operator": "Demo Transit",
+      "dataSource": "DEMO",
+      "routeVerified": false,
+      "scheduleVerified": false,
+      "scheduleNote": "Demonstration schedule only",
+      "frequencyMinutes": 12,
+      "minutesPerStop": 5,
+      "stopIds": ["S2", "S3", "S5"],
+      "outboundDepartures": ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "15:00", "18:00", "21:00"],
+      "returnDepartures": ["06:20", "07:20", "08:20", "09:20", "10:20", "12:20", "15:20", "18:20", "21:20"]
+    },
+    {
+      "id": "R4",
+      "code": "B20",
+      "name": "Eastside Express",
+      "mode": "BUS",
+      "operator": "Demo Transit",
+      "dataSource": "DEMO",
+      "routeVerified": false,
+      "scheduleVerified": false,
+      "scheduleNote": "Demonstration schedule only",
+      "frequencyMinutes": 10,
+      "minutesPerStop": 12,
+      "stopIds": ["S4", "S3", "S6"],
+      "outboundDepartures": ["06:00", "07:00", "08:00", "09:00", "10:00", "12:00", "15:00", "18:00", "21:00"],
+      "returnDepartures": ["06:30", "07:30", "08:30", "09:30", "10:30", "12:30", "15:30", "18:30", "21:30"]
+    }
+  ]
+}
