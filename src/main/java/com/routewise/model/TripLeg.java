@@ -21,6 +21,7 @@ public record TripLeg(
         int rideMinutes,
         int estimatedMinutes,
         int delayMinutes,
+        boolean routeVerified,
         boolean scheduleVerified,
         String alertStatus,
         String alertReason,

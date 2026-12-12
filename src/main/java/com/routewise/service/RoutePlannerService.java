@@ -174,9 +174,13 @@ public class RoutePlannerService {
         int totalMinutes = result.finalArrivalMinutes() - requestedMinutes;
 
         boolean allSchedulesVerified = legs.stream().allMatch(TripLeg::scheduleVerified);
-        String scheduleNotice = allSchedulesVerified
-                ? "Verified departure schedule."
-                : "Route corridors are verified where marked; departure times are estimated operating schedules (05:30-22:00) because official minute-by-minute TNSTC town bus timetables are not published online.";
+        boolean allRoutesVerified = legs.stream().allMatch(TripLeg::routeVerified);
+        String scheduleNotice;
+        if (allSchedulesVerified && allRoutesVerified) {
+            scheduleNotice = "Verified route corridors and departure schedules.";
+        } else {
+            scheduleNotice = "Estimated departure schedules and segment travel times are used; official minute-by-minute TNSTC town bus timetables are not published online. Check each leg badge for CCMC vs directory corridor verification.";
+        }
 
         return new TripPlan(
                 origin.id(),
@@ -443,6 +447,7 @@ public class RoutePlannerService {
                 rideMinutes,
                 waitingMinutes + rideMinutes,
                 delayMinutes(alert),
+                route.isRouteVerified(),
                 first.scheduleVerified(),
                 alert != null ? alert.status().name() : null,
                 alert != null ? alert.reason() : null,

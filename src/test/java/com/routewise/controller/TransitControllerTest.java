@@ -46,9 +46,18 @@ class TransitControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(7));
 
+        mockMvc.perform(get("/api/stops/CBE_APT"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(false));
+
         mockMvc.perform(get("/api/routes/R_90A"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value("90A"))
+                .andExpect(jsonPath("$.routeVerified").value(false))
+                .andExpect(jsonPath("$.scheduleVerified").value(false));
+
+        mockMvc.perform(get("/api/routes/R_70"))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.routeVerified").value(true))
                 .andExpect(jsonPath("$.scheduleVerified").value(false));
 

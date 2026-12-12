@@ -108,7 +108,7 @@ async function loadNetwork() {
 function populateStopSelect(selectEl, stops, preferredId) {
     selectEl.replaceChildren();
     for (const stop of stops) {
-        const tag = stop.verified ? "" : " [Added]";
+        const tag = stop.verified ? "" : (stop.dataSource === "USER_ADDED" ? " [Added]" : " [Directory]");
         selectEl.add(new Option(`${stop.name} (${stop.zone})${tag}`, stop.id));
     }
     if (stopsById.has(preferredId)) {
@@ -141,15 +141,15 @@ function renderRoutes(routes) {
         );
 
         const metaBadge = route.routeVerified
-            ? createEl("span", "badge badge-up", "Verified Corridor")
-            : createEl("span", "badge badge-muted", "User Added");
+            ? createEl("span", "badge badge-up", "CCMC Verified Corridor")
+            : createEl("span", "badge badge-delay", route.dataSource === "USER_ADDED" ? "User Added" : "Directory Corridor (Unverified)");
         const schedBadge = route.scheduleVerified
             ? createEl("span", "badge badge-up", "Verified Schedule")
-            : createEl("span", "badge badge-delay", "Est. Schedule");
+            : createEl("span", "badge badge-delay", "Est. Schedule & Times");
 
         const badgesRow = createEl("div", "summary-bar");
         badgesRow.style.margin = "0.4rem 0 0.25rem";
-        badgesRow.append(metaBadge, schedBadge, createEl("span", "badge badge-muted", `~${route.minutesPerStop}m/stop`));
+        badgesRow.append(metaBadge, schedBadge, createEl("span", "badge badge-muted", `~${route.minutesPerStop}m/stop (est.)`));
 
         left.append(
             titleRow,
@@ -215,6 +215,7 @@ async function planTrip() {
 function renderPlan(plan) {
     els.planResult.replaceChildren();
 
+    const hasEstimatedLeg = plan.legs.some(leg => !leg.scheduleVerified);
     const summary = createEl("div", "summary-bar");
     summary.append(
         createEl("strong", null, `${plan.fromStopName} → ${plan.toStopName}`),
@@ -223,6 +224,9 @@ function renderPlan(plan) {
         createEl("span", "badge badge-muted", `${plan.waitingMinutes}m wait · ${plan.rideMinutes}m ride`),
         createEl("span", "badge badge-muted", `${plan.transfers} transfer(s)`)
     );
+    if (hasEstimatedLeg) {
+        summary.append(createEl("span", "badge badge-delay", "Est. Schedule & Times"));
+    }
     els.planResult.append(summary);
 
     if (plan.activeAlerts && plan.activeAlerts.length > 0) {
@@ -245,7 +249,9 @@ function renderPlan(plan) {
         const left = createEl("div");
         left.append(
             createEl("span", "badge badge-bus", `Bus ${leg.routeCode}`),
-            createEl("strong", null, ` ${leg.routeName} (${leg.direction})`)
+            createEl("strong", null, ` ${leg.routeName} (${leg.direction}) `),
+            createEl("span", leg.routeVerified ? "badge badge-up" : "badge badge-delay", leg.routeVerified ? "CCMC Corridor" : "Directory Corridor"),
+            createEl("span", leg.scheduleVerified ? "badge badge-up" : "badge badge-delay", leg.scheduleVerified ? "Verified Schedule" : "Est. Schedule")
         );
         const timing = createEl(
             "span",
@@ -272,11 +278,13 @@ function renderPlan(plan) {
             const buses = alt.legs.map(l => `Bus ${l.routeCode} (${l.fromStopName} → ${l.toStopName})`).join(" → ");
             const top = createEl("div", "summary-bar");
             top.style.marginBottom = "0.25rem";
+            const altHasEstimated = alt.legs.some(l => !l.scheduleVerified);
             top.append(
                 createEl("span", "badge badge-muted", `${alt.departureTime} → ${alt.arrivalTime}`),
                 createEl("span", "badge badge-bus", `${alt.estimatedMinutes} min`),
                 createEl("span", "badge badge-muted", `${alt.transfers} transfer(s)`),
-                createEl("span", "badge badge-muted", `${alt.waitingMinutes}m wait`)
+                createEl("span", "badge badge-muted", `${alt.waitingMinutes}m wait`),
+                createEl("span", altHasEstimated ? "badge badge-delay" : "badge badge-up", altHasEstimated ? "Est. Schedule" : "Verified Schedule")
             );
             altCard.append(top, createEl("div", "muted", buses));
             altSection.append(altCard);

@@ -26,6 +26,9 @@ class TransitServiceTest {
     void getAllStopsAndRoutesReturnCoimbatoreNetwork() {
         assertEquals(30, transitService.getAllStops().size());
         assertEquals(7, transitService.getAllRoutes().size());
+        Route route7 = transitService.findRouteById("R_7").orElseThrow();
+        assertEquals("CBE_GPK", route7.stopIds().get(0));
+        assertEquals("CBE_GPK", route7.stopIds().get(route7.stopIds().size() - 1));
     }
 
     @Test
